@@ -1,0 +1,8 @@
+{
+  "name": "Cityexplore",
+  "description": "De ultieme stadsapp met AI dagplanner, lokale deals, validatiesysteem en sportieve challenges.",
+  "requestFramePermissions": [
+    "camera",
+    "geolocation"
+  ]
+}
