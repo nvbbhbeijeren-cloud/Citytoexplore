@@ -1,0 +1,11 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // For this prototype/demo, we allow any authenticated user (including anonymous)
+    // to read and write. This enables the 'Seed Database' feature in Settings.
+    // In production, lock this down to specific collections and user IDs.
+    match /{document=**} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}

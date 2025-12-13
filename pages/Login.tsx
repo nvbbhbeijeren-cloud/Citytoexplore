@@ -1,6 +1,9 @@
+
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { mockStore } from '../services/mockStore';
+import { auth, googleProvider } from '../services/firebase';
+import { firestoreService } from '../services/firestoreService';
+import { User } from '../types';
 
 const Login: React.FC = () => {
   const navigate = useNavigate();
@@ -8,31 +11,55 @@ const Login: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isRegister, setIsRegister] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleLogin = (method: 'email' | 'google' | 'apple' | 'guest') => {
+  const handleLogin = async (method: 'email' | 'google' | 'apple' | 'guest') => {
     setLoading(true);
+    setError('');
     
-    // Simulate API delay
-    setTimeout(() => {
-      if (method === 'guest') {
-        // Log in as user but maybe set a flag later
-        mockStore.login('user');
-      } else {
-        // Default login logic for demo
-        mockStore.login('user');
-      }
-      setLoading(false);
-      navigate('/');
-    }, 1200);
-  };
+    try {
+        let userCredential;
+        
+        if (method === 'google') {
+            userCredential = await auth.signInWithPopup(googleProvider);
+        } else if (method === 'guest') {
+            userCredential = await auth.signInAnonymously();
+        } else {
+            // Email not implemented in this demo snippet fully, using guest for safety
+            // In real app: auth.createUserWithEmailAndPassword or auth.signInWithEmailAndPassword
+            alert("Email login is not fully setup in this demo. Please use Google or Guest.");
+            setLoading(false);
+            return;
+        }
 
-  const handleBusinessLogin = () => {
-    setLoading(true);
-    setTimeout(() => {
-        mockStore.login('business');
+        // Setup user in Firestore if new
+        if (userCredential.user) {
+            const firebaseUser = userCredential.user;
+            // Check if exists
+            const existing = await firestoreService.getUserProfile(firebaseUser.uid);
+            
+            if (!existing) {
+                const newUser: User = {
+                    uid: firebaseUser.uid,
+                    name: firebaseUser.displayName || 'Gast Gebruiker',
+                    email: firebaseUser.email || '',
+                    premiumStatus: false,
+                    adults: 2,
+                    children: 1,
+                    role: 'user',
+                    photoURL: firebaseUser.photoURL || undefined,
+                    collectedFlagIds: []
+                };
+                await firestoreService.createUserProfile(newUser);
+            }
+            navigate('/');
+        }
+    } catch (err: any) {
+        console.error("Login failed", err);
+        setError(err.message || "Er ging iets mis bij het inloggen.");
+    } finally {
         setLoading(false);
-        navigate('/dashboard');
-    }, 1000);
+    }
   };
 
   return (
@@ -60,11 +87,18 @@ const Login: React.FC = () => {
         {/* Glass Card */}
         <div className="bg-white/70 backdrop-blur-xl rounded-[2.5rem] shadow-[0_20px_60px_-15px_rgba(0,0,0,0.1)] border border-white p-8">
             
+            {error && (
+                <div className="bg-red-50 text-red-500 p-3 rounded-xl text-sm font-bold text-center mb-4 border border-red-100">
+                    {error}
+                </div>
+            )}
+
             {/* Social Logins */}
             <div className="grid grid-cols-2 gap-4 mb-8">
                 <button 
                     onClick={() => handleLogin('google')}
-                    className="flex items-center justify-center gap-2 bg-white hover:bg-slate-50 border border-slate-100 rounded-2xl py-3.5 shadow-sm transition-all hover:-translate-y-0.5"
+                    disabled={loading}
+                    className="flex items-center justify-center gap-2 bg-white hover:bg-slate-50 border border-slate-100 rounded-2xl py-3.5 shadow-sm transition-all hover:-translate-y-0.5 disabled:opacity-50"
                 >
                     <svg className="w-5 h-5" viewBox="0 0 24 24">
                         <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
@@ -76,7 +110,8 @@ const Login: React.FC = () => {
                 </button>
                 <button 
                     onClick={() => handleLogin('apple')}
-                    className="flex items-center justify-center gap-2 bg-slate-900 hover:bg-black text-white rounded-2xl py-3.5 shadow-lg shadow-slate-200 transition-all hover:-translate-y-0.5"
+                    disabled={loading}
+                    className="flex items-center justify-center gap-2 bg-slate-900 hover:bg-black text-white rounded-2xl py-3.5 shadow-lg shadow-slate-200 transition-all hover:-translate-y-0.5 disabled:opacity-50"
                 >
                     <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M17.05 20.28c-.98.95-2.05.88-3.08.35-1.09-.56-2.09-.48-3.08.35-1.06.86-2.9.27-4-1.87-1.96-3.92-.3-7.52 2.76-7.85 1.54-.15 2.58.62 3.23.65.65.02 1.83-1.09 3.42-.71 2.37.52 3.53 2.96 3.73 3.23-.04.03-2.19 1.4-2.15 4.3.04 2.92 2.31 4.15 2.36 4.18-.03.09-.35 1.4-1.19 2.72zM12.03 7.25c-.15-2.22 1.45-4.14 3.42-4.25.26 2.36-2.23 4.41-3.42 4.25z"/></svg>
                     <span className="font-bold text-sm">Apple</span>
@@ -152,13 +187,6 @@ const Login: React.FC = () => {
 
         {/* Footer Actions */}
         <div className="mt-8 text-center space-y-4">
-            <button 
-                onClick={handleBusinessLogin}
-                className="text-slate-400 text-xs font-bold hover:text-orange-500 transition block mx-auto"
-            >
-                Inloggen voor ondernemers
-            </button>
-
             <button 
                 onClick={() => handleLogin('guest')}
                 className="text-slate-400 text-sm font-bold hover:text-slate-600 transition flex items-center justify-center gap-1 mx-auto"

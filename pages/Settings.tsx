@@ -1,8 +1,10 @@
+
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { mockStore } from '../services/mockStore';
+import { firestoreService } from '../services/firestoreService';
 import { User } from '../types';
-import { ArrowLeft, Camera, Moon, Sun, MapPin, Bell, Volume2, Save, Loader2, Check } from 'lucide-react';
+import { ArrowLeft, Camera, Moon, Sun, MapPin, Bell, Volume2, Save, Loader2, Check, Database } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 
 const Settings: React.FC = () => {
@@ -11,6 +13,7 @@ const Settings: React.FC = () => {
   const [user, setUser] = useState<User | null>(mockStore.getCurrentUser());
   const [isLoading, setIsLoading] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
+  const [isSeeding, setIsSeeding] = useState(false);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -40,17 +43,31 @@ const Settings: React.FC = () => {
 
   const handleSave = () => {
       setIsLoading(true);
-      setTimeout(() => {
-          mockStore.updateUser({
-              name: formData.name,
-              address: formData.address,
-              phoneNumber: formData.phoneNumber
-          });
-          setUser(mockStore.getCurrentUser());
+      mockStore.updateUser({
+          name: formData.name,
+          address: formData.address,
+          phoneNumber: formData.phoneNumber
+      }).then((updatedUser) => {
+          setUser(updatedUser);
           setIsLoading(false);
           setIsSaved(true);
           setTimeout(() => setIsSaved(false), 2000);
-      }, 800);
+      });
+  };
+
+  const handleSeedDatabase = async () => {
+      if(!window.confirm("Dit overschrijft de database met de test-data. Weet je het zeker?")) return;
+      
+      setIsSeeding(true);
+      try {
+          await firestoreService.seedDatabase();
+          alert("Database succesvol gevuld met test data!");
+      } catch (e) {
+          console.error(e);
+          alert("Fout bij uploaden data. Check console.");
+      } finally {
+          setIsSeeding(false);
+      }
   };
 
   const handleToggle = (key: keyof typeof settings) => {
@@ -192,55 +209,24 @@ const Settings: React.FC = () => {
                       </div>
                   </div>
 
-                   {/* Location */}
-                   <div className="flex items-center justify-between p-3 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer" onClick={() => handleToggle('location')}>
-                      <div className="flex items-center gap-3">
-                          <div className={`p-2 rounded-lg ${settings.location ? 'bg-green-100 text-green-600 dark:bg-green-500/20 dark:text-green-400' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}`}>
-                              <MapPin size={20} />
-                          </div>
-                          <div>
-                              <div className="font-bold text-slate-700 dark:text-slate-200">Locatie Voorzieningen</div>
-                              <div className="text-xs text-slate-400 dark:text-slate-500">Voor challenges en deals in de buurt</div>
-                          </div>
-                      </div>
-                      <div className={`w-12 h-6 rounded-full p-1 transition-colors duration-300 ${settings.location ? 'bg-green-500' : 'bg-slate-200 dark:bg-slate-700'}`}>
-                          <div className={`w-4 h-4 bg-white rounded-full shadow-sm transition-transform duration-300 ${settings.location ? 'translate-x-6' : ''}`}></div>
-                      </div>
-                  </div>
-
                   <div className="h-px bg-slate-50 dark:bg-slate-800 mx-4 my-2"></div>
 
-                   {/* Notifications */}
-                   <div className="flex items-center justify-between p-3 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer" onClick={() => handleToggle('notifications')}>
+                  {/* Seed Database (Developer Only - but visible for demo) */}
+                  <div className="flex items-center justify-between p-3 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer" onClick={handleSeedDatabase}>
                       <div className="flex items-center gap-3">
-                          <div className={`p-2 rounded-lg ${settings.notifications ? 'bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}`}>
-                              <Bell size={20} />
+                          <div className="p-2 rounded-lg bg-orange-100 text-orange-600 dark:bg-orange-500/20 dark:text-orange-400">
+                              {isSeeding ? <Loader2 className="animate-spin" size={20} /> : <Database size={20} />}
                           </div>
                           <div>
-                              <div className="font-bold text-slate-700 dark:text-slate-200">Notificaties</div>
-                              <div className="text-xs text-slate-400 dark:text-slate-500">Ontvang updates over nieuwe deals</div>
+                              <div className="font-bold text-slate-700 dark:text-slate-200">Reset Database</div>
+                              <div className="text-xs text-slate-400 dark:text-slate-500">Upload test-data naar Firebase</div>
                           </div>
                       </div>
-                      <div className={`w-12 h-6 rounded-full p-1 transition-colors duration-300 ${settings.notifications ? 'bg-amber-500' : 'bg-slate-200 dark:bg-slate-700'}`}>
-                          <div className={`w-4 h-4 bg-white rounded-full shadow-sm transition-transform duration-300 ${settings.notifications ? 'translate-x-6' : ''}`}></div>
+                      <div className="text-xs font-bold text-orange-500">
+                          {isSeeding ? 'Bezig...' : 'Upload'}
                       </div>
                   </div>
 
-                   {/* Sound */}
-                   <div className="flex items-center justify-between p-3 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer" onClick={() => handleToggle('sound')}>
-                      <div className="flex items-center gap-3">
-                          <div className={`p-2 rounded-lg ${settings.sound ? 'bg-rose-100 text-rose-600 dark:bg-rose-500/20 dark:text-rose-400' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}`}>
-                              <Volume2 size={20} />
-                          </div>
-                          <div>
-                              <div className="font-bold text-slate-700 dark:text-slate-200">Geluidseffecten</div>
-                              <div className="text-xs text-slate-400 dark:text-slate-500">Speel geluiden af bij acties</div>
-                          </div>
-                      </div>
-                      <div className={`w-12 h-6 rounded-full p-1 transition-colors duration-300 ${settings.sound ? 'bg-rose-500' : 'bg-slate-200 dark:bg-slate-700'}`}>
-                          <div className={`w-4 h-4 bg-white rounded-full shadow-sm transition-transform duration-300 ${settings.sound ? 'translate-x-6' : ''}`}></div>
-                      </div>
-                  </div>
               </div>
           </section>
 
