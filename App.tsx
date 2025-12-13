@@ -1,6 +1,7 @@
 
 import React, { useEffect } from 'react';
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { Analytics } from '@vercel/analytics/react';
 import Navbar from './components/Navbar';
 import Home from './pages/Home';
 import Planner from './pages/Planner';
@@ -68,6 +69,7 @@ const App: React.FC = () => {
           </main>
         </div>
       </HashRouter>
+      <Analytics />
     </ThemeProvider>
   );
 };
